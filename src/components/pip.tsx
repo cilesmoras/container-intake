@@ -27,7 +27,19 @@ export function usePip() {
       return true
     }
     const w = await dpip.requestWindow({ width: 400, height: 620 })
+    // Resolve relative URLs (e.g. /_next/static/media/*.woff2 for Geist) against this site.
+    const base = w.document.createElement("base")
+    base.href = location.origin + "/"
+    w.document.head.appendChild(base)
     for (const sheet of Array.from(document.styleSheets)) {
+      if (sheet.href) {
+        // Linked sheets keep their own URL, so font files inside resolve correctly.
+        const link = w.document.createElement("link")
+        link.rel = "stylesheet"
+        link.href = sheet.href
+        w.document.head.appendChild(link)
+        continue
+      }
       try {
         const style = w.document.createElement("style")
         style.textContent = Array.from(sheet.cssRules)
@@ -35,12 +47,7 @@ export function usePip() {
           .join("\n")
         w.document.head.appendChild(style)
       } catch {
-        if (sheet.href) {
-          const link = w.document.createElement("link")
-          link.rel = "stylesheet"
-          link.href = sheet.href
-          w.document.head.appendChild(link)
-        }
+        /* unreadable inline sheet: skip */
       }
     }
     w.document.title = "Intake"
